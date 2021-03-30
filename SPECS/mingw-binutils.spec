@@ -2,7 +2,7 @@
 
 Name:           mingw-binutils
 Version:        2.30
-Release:        1%{?dist}
+Release:        3%{?dist}
 Summary:        Cross-compiled version of binutils for Win32 and Win64 environments
 
 License:        GPLv2+ and LGPLv2+ and GPLv3+ and LGPLv3+
@@ -10,7 +10,9 @@ Group:          Development/Libraries
 
 URL:            http://www.gnu.org/software/binutils/
 Source0:        http://ftp.gnu.org/gnu/binutils/binutils-%{version}.tar.bz2
-#Source0:        http://www.kernel.org/pub/linux/devel/binutils/binutils-%{version}.tar.bz2
+#Source0:        http://www.kernel.org/pub/linux/devel/binutils/binutils-% {version}.tar.bz2
+
+Patch0001: 0001-Remove-PROVIDE-qualifiers.patch
 
 BuildRequires:  flex
 BuildRequires:  bison
@@ -61,7 +63,7 @@ understand Windows executables and DLLs.
 
 %prep
 %setup -q -n binutils-%{version}
-
+%patch0001 -p1 -b .0001
 
 %build
 mkdir build_win32
@@ -251,6 +253,13 @@ rm -rf $RPM_BUILD_ROOT/multilib
 
 
 %changelog
+* Tue Dec 01 2020 Uri Lublin <uril@redhat.com> - 2.30-3
+- rebuilt
+
+* Thu Jun 11 2020 Uri Lublin <uril@redhat.com> - 2.30-2
+- Remove PROVIDE() qualifiers from definition of __CTOR_LIST__ and __DTOR_LIST__
+  Resolves: rhbz#1846152
+
 * Wed Aug 22 2018 Victor Toso <victortoso@redhat.com> - 2.30-1
 - Update to 2.30
 - Related: rhbz#1615874
