@@ -1,8 +1,9 @@
 %global run_testsuite 1
+%global mingw_build_ucrt64 1
 
 Name:           mingw-binutils
-Version:        2.37
-Release:        1%{?dist}
+Version:        2.38
+Release:        2%{?dist}
 Summary:        Cross-compiled version of binutils for Win32 and Win64 environments
 
 License:        GPLv2+ and LGPLv2+ and GPLv3+ and LGPLv3+
@@ -71,28 +72,29 @@ Patch07: binutils-readelf-other-sym-info.patch
 #           debug sections.
 # Lifetime: Permanent.
 # FIXME:    Find related bug.  Decide on permanency.
-Patch08: binutils-2.27-aarch64-ifunc.patch
+# Not needed, mingw does not have aarch64
+# Patch08: binutils-2.27-aarch64-ifunc.patch
 
 # Purpose:  Stop the binutils from statically linking with libstdc++.
 # Lifetime: Permanent.
 Patch09: binutils-do-not-link-with-static-libstdc++.patch
 
 # Purpose:  Allow OS specific sections in section groups.
-# Lifetime: Fixed in 2.38 (maybe)
+# Lifetime: Fixed in 2.39 (maybe)
 Patch10: binutils-special-sections-in-groups.patch
 
 # Purpose:  Fix linker testsuite failures.
-# Lifetime: Fixed in 2.37 (maybe)
+# Lifetime: Fixed in 2.39 (maybe)
 Patch11: binutils-fix-testsuite-failures.patch
 
 # Purpose:  Stop gold from aborting when input sections with the same name
 #            have different flags.
-# Lifetime: Fixed in 2.38 (maybe)
+# Lifetime: Fixed in 2.39 (maybe)
 Patch12: binutils-gold-mismatched-section-flags.patch
 
 # Purpose:  Add a check to the GOLD linker for a corrupt input file
 #            with a fuzzed section offset.
-# Lifetime: Fixed in 2.38 (maybe)
+# Lifetime: Fixed in 2.39 (maybe)
 Patch13: binutils-CVE-2019-1010204.patch
 
 # Purpose:  Change the gold configuration script to only warn about
@@ -109,7 +111,6 @@ Patch14: binutils-gold-warn-unsupported.patch
 # Lifetime: Permanent.
 Patch15: binutils-use-long-long.patch
 
-
 # Purpose:  Fix testsuite failures due to the patches applied here.
 # Lifetime: Permanent, but varying with each new rebase.
 Patch16: binutils-testsuite-fixes.patch
@@ -119,6 +120,30 @@ Patch16: binutils-testsuite-fixes.patch
 # Lifetime: Fixed in 2.38 maybe
 Patch17: binutils-gold-i386-gnu-property-notes.patch
 
+# Purpose:  Allow the binutils to be configured with any (recent) version of
+#            autoconf.
+# Lifetime: Fixed in 2.39 (maybe ?)
+Patch18: binutils-autoconf-version.patch
+
+# Purpose:  Stop libtool from inserting useless runpaths into binaries.
+# Lifetime: Who knows.
+Patch19: gcc12-libtool-no-rpath.patch
+
+# Purpose:  Add support for specifying section types in linker scripts.
+# Lifetime: Fixed in 2.39
+Patch20: binutils-section-type.patch
+
+# Purpose:  Simplify the evaluation of assembler loc view expression chains.
+# Lifetime: Fixed in 2.39
+Patch21: binutils-gas-loc-view.patch
+
+# Purpose:  Add an option to disable access to debuginfod servers.
+# Lifetime: Fixed in 2.39
+Patch22: binutils-do-not-use-debuginfod.patch
+
+# Backport proposed fix for https://sourceware.org/bugzilla/show_bug.cgi?id=29006
+Patch100: 29006.patch
+
 
 BuildRequires:  make
 BuildRequires:  gcc
@@ -126,8 +151,9 @@ BuildRequires:  flex
 BuildRequires:  bison
 BuildRequires:  texinfo
 BuildRequires:  zlib-devel
-BuildRequires:  mingw32-filesystem >= 102
-BuildRequires:  mingw64-filesystem >= 102
+BuildRequires:  mingw32-filesystem >= 133
+BuildRequires:  mingw64-filesystem >= 133
+BuildRequires:  ucrt64-filesystem >= 133
 %if %{run_testsuite}
 BuildRequires:  dejagnu
 BuildRequires:  sharutils
@@ -165,6 +191,17 @@ Requires:       mingw-binutils-generic = %{version}-%{release}
 Requires:       mingw64-filesystem >= 95
 
 %description -n mingw64-binutils
+Cross compiled binutils (utilities like 'strip', 'as', 'ld') which
+understand Windows executables and DLLs.
+
+%package -n ucrt64-binutils
+Summary:        Cross-compiled version of binutils for the Win64 environment
+Requires:       mingw-binutils-generic = %{version}-%{release}
+
+# NB: This must be left in.
+Requires:       ucrt64-filesystem >= 133
+
+%description -n ucrt64-binutils
 Cross compiled binutils (utilities like 'strip', 'as', 'ld') which
 understand Windows executables and DLLs.
 
@@ -219,6 +256,24 @@ CFLAGS="%{optflags}" \
 %make_build
 popd
 
+mkdir build_ucrt64
+pushd build_ucrt64
+CFLAGS="%{optflags}" \
+../configure \
+  --build=%_build --host=%_host \
+  --target=%{ucrt64_target} \
+  --disable-nls \
+  --with-sysroot=%{ucrt64_sysroot} \
+  --prefix=%{_prefix} \
+  --bindir=%{_bindir} \
+  --includedir=%{_includedir} \
+  --libdir=%{_libdir} \
+  --mandir=%{_mandir} \
+  --infodir=%{_infodir}
+
+%make_build
+popd
+
 # Create multilib versions for the tools strip, objdump nm, and objcopy
 mkdir build_multilib
 pushd build_multilib
@@ -226,7 +281,7 @@ CFLAGS="%{optflags}" \
 ../configure \
   --build=%_build --host=%_host \
   --target=%{mingw64_target} \
-  --enable-targets=%{mingw64_target},%{mingw32_target} \
+  --enable-targets=%{mingw64_target},%{mingw32_target},%{ucrt64_target} \
   --disable-nls \
   --with-sysroot=%{mingw64_sysroot} \
   --prefix=%{_prefix} \
@@ -271,6 +326,20 @@ pushd build_win64
   uuencode binutils-%{mingw64_target}.tar.bz2 binutils-%{mingw64_target}.tar.bz2
   rm -f binutils-%{mingw64_target}.tar.bz2 binutils-%{mingw64_target}-*.{sum,log}
 popd
+
+pushd build_ucrt64
+  make -k check < /dev/null || :
+  echo ====================TESTING UCRT64 =========================
+  cat {gas/testsuite/gas,ld/ld,binutils/binutils}.sum
+  echo ====================TESTING UCRT64 END=====================
+  for file in {gas/testsuite/gas,ld/ld,binutils/binutils}.{sum,log}
+  do
+    ln $file binutils-%{ucrt64_target}-$(basename $file) || :
+  done
+  tar cjf binutils-%{ucrt64_target}.tar.bz2 binutils-%{ucrt64_target}-*.{sum,log}
+  uuencode binutils-%{ucrt64_target}.tar.bz2 binutils-%{ucrt64_target}.tar.bz2
+  rm -f binutils-%{ucrt64_target}.tar.bz2 binutils-%{ucrt64_target}-*.{sum,log}
+popd
 %endif
 
 
@@ -292,10 +361,12 @@ mv %{buildroot}/multilib%{_bindir}/%{mingw64_objcopy} %{buildroot}%{_bindir}/%{m
 mv %{buildroot}/multilib%{_bindir}/%{mingw64_nm} %{buildroot}%{_bindir}/%{mingw_nm}
 rm -rf %{buildroot}/multilib
 
+# Drop man pages, they are a duplicate of those of the native tools
+rm -rf %{buildroot}%{_mandir}/man1/*
+
 
 %files -n mingw-binutils-generic
 %license COPYING
-%{_mandir}/man1/*
 %{_bindir}/%{mingw_strip}
 %{_bindir}/%{mingw_objdump}
 %{_bindir}/%{mingw_objcopy}
@@ -369,8 +440,46 @@ rm -rf %{buildroot}/multilib
 %{_prefix}/%{mingw64_target}/bin/strip
 %{_prefix}/%{mingw64_target}/lib/ldscripts
 
+%files -n ucrt64-binutils
+%{_bindir}/%{ucrt64_target}-addr2line
+%{_bindir}/%{ucrt64_target}-ar
+%{_bindir}/%{ucrt64_target}-as
+%{_bindir}/%{ucrt64_target}-c++filt
+%{_bindir}/%{ucrt64_target}-dlltool
+%{_bindir}/%{ucrt64_target}-dllwrap
+%{_bindir}/%{ucrt64_target}-elfedit
+%{_bindir}/%{ucrt64_target}-gprof
+%{_bindir}/%{ucrt64_target}-ld
+%{_bindir}/%{ucrt64_target}-ld.bfd
+%{_bindir}/%{ucrt64_target}-nm
+%{_bindir}/%{ucrt64_target}-objcopy
+%{_bindir}/%{ucrt64_target}-objdump
+%{_bindir}/%{ucrt64_target}-ranlib
+%{_bindir}/%{ucrt64_target}-readelf
+%{_bindir}/%{ucrt64_target}-size
+%{_bindir}/%{ucrt64_target}-strings
+%{_bindir}/%{ucrt64_target}-strip
+%{_bindir}/%{ucrt64_target}-windmc
+%{_bindir}/%{ucrt64_target}-windres
+%{_prefix}/%{ucrt64_target}/bin/ar
+%{_prefix}/%{ucrt64_target}/bin/as
+%{_prefix}/%{ucrt64_target}/bin/dlltool
+%{_prefix}/%{ucrt64_target}/bin/ld
+%{_prefix}/%{ucrt64_target}/bin/ld.bfd
+%{_prefix}/%{ucrt64_target}/bin/nm
+%{_prefix}/%{ucrt64_target}/bin/objcopy
+%{_prefix}/%{ucrt64_target}/bin/objdump
+%{_prefix}/%{ucrt64_target}/bin/ranlib
+%{_prefix}/%{ucrt64_target}/bin/readelf
+%{_prefix}/%{ucrt64_target}/bin/strip
+%{_prefix}/%{ucrt64_target}/lib/ldscripts
+
 
 %changelog
+* Fri May 06 2022 Richard W.M. Jones <rjones@redhat.com> - 2.38-2
+- Rebase to Fedora Rawhide
+  resolves: rhbz#2080169
+
 * Thu Aug 12 2021 Richard W.M. Jones <rjones@redhat.com> - 2.37-1
 - Rebase to binutils 2.37
   resolves: rhbz#1953913
