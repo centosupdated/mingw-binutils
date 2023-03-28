@@ -2,7 +2,7 @@
 %global mingw_build_ucrt64 1
 
 Name:           mingw-binutils
-Version:        2.38
+Version:        2.39
 Release:        2%{?dist}
 Summary:        Cross-compiled version of binutils for Win32 and Win64 environments
 
@@ -92,57 +92,45 @@ Patch11: binutils-fix-testsuite-failures.patch
 # Lifetime: Fixed in 2.39 (maybe)
 Patch12: binutils-gold-mismatched-section-flags.patch
 
-# Purpose:  Add a check to the GOLD linker for a corrupt input file
-#            with a fuzzed section offset.
-# Lifetime: Fixed in 2.39 (maybe)
-Patch13: binutils-CVE-2019-1010204.patch
-
 # Purpose:  Change the gold configuration script to only warn about
 #            unsupported targets.  This allows the binutils to be built with
 #            BPF support enabled.
 # Lifetime: Permanent.
-Patch14: binutils-gold-warn-unsupported.patch
-
-# Purpose:  Use the "unsigned long long" type for pointers on hosts where
-#           long is a 32-bit type but pointers are a 64-bit type.  Necessary
-#           because users expect to be able to install both the i686- and
-#           x86_64 versions of binutils-devel on the same machine, so they
-#           need to identical versions of the bfd.h header file.
-# Lifetime: Permanent.
-Patch15: binutils-use-long-long.patch
+Patch13: binutils-gold-warn-unsupported.patch
 
 # Purpose:  Fix testsuite failures due to the patches applied here.
 # Lifetime: Permanent, but varying with each new rebase.
-Patch16: binutils-testsuite-fixes.patch
+Patch14: binutils-testsuite-fixes.patch
 
 # Purpose:  Enable the creation of .note.gnu.property sections by the GOLD
 #            linker for x86 binaries.
 # Lifetime: Fixed in 2.38 maybe
-Patch17: binutils-gold-i386-gnu-property-notes.patch
+Patch15: binutils-gold-i386-gnu-property-notes.patch
 
 # Purpose:  Allow the binutils to be configured with any (recent) version of
 #            autoconf.
 # Lifetime: Fixed in 2.39 (maybe ?)
-Patch18: binutils-autoconf-version.patch
+Patch16: binutils-autoconf-version.patch
 
 # Purpose:  Stop libtool from inserting useless runpaths into binaries.
 # Lifetime: Who knows.
-Patch19: gcc12-libtool-no-rpath.patch
+Patch17: binutils-libtool-no-rpath.patch
 
-# Purpose:  Add support for specifying section types in linker scripts.
-# Lifetime: Fixed in 2.39
-Patch20: binutils-section-type.patch
+# Purpose:  Change ld man page so that it says that --enable-new-dtags is the default.
+# Lifetime: Permanent
+# Not needed, mingw does not ship man
+# Patch18: binutils-update-linker-manual.patch
 
-# Purpose:  Simplify the evaluation of assembler loc view expression chains.
-# Lifetime: Fixed in 2.39
-Patch21: binutils-gas-loc-view.patch
+# Purpose:  Add a --package-metadata option to the linkers.
+# Lifetime: Fixed in 2.40
+Patch19: binutils-package-metadata.patch
 
-# Purpose:  Add an option to disable access to debuginfod servers.
-# Lifetime: Fixed in 2.39
-Patch22: binutils-do-not-use-debuginfod.patch
+# Purpose:  Stop the assembler from generating DIE information for zero-sized functions.
+# Lifetime: Fixed in 2.40
+Patch20: binutils-gas-dwarf-skip-empty-functions.patch
 
-# Backport proposed fix for https://sourceware.org/bugzilla/show_bug.cgi?id=29006
-Patch100: 29006.patch
+# Backport patch for CVE-2022-38533
+Patch21: CVE-2022-38533.patch
 
 
 BuildRequires:  make
@@ -476,24 +464,44 @@ rm -rf %{buildroot}%{_mandir}/man1/*
 
 
 %changelog
-* Fri May 06 2022 Richard W.M. Jones <rjones@redhat.com> - 2.38-2
-- Rebase to Fedora Rawhide
-  resolves: rhbz#2080169
+* Sun Oct 30 2022 Sandro Mani <manisandro@gmail.com> - 2.39-2
+- Backport patch for CVE-2022-38533
 
-* Thu Aug 12 2021 Richard W.M. Jones <rjones@redhat.com> - 2.37-1
-- Rebase to binutils 2.37
-  resolves: rhbz#1953913
+* Tue Aug 16 2022 Sandro Mani <manisandro@gmail.com> - 2.39-1
+- Update to 2.39
 
-* Mon Aug 09 2021 Mohan Boddu <mboddu@redhat.com> - 2.34-10
-- Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
-  Related: rhbz#1991688
+* Thu Jul 21 2022 Fedora Release Engineering <releng@fedoraproject.org> - 2.38-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_37_Mass_Rebuild
 
-* Mon Apr 26 2021 Richard W.M. Jones <rjones@redhat.com> - 2.34-9
-- Add fix for broken CVE-2021-20197 fix
-  related: rhbz#1951278
+* Tue Apr 26 2022 Sandro Mani <manisandro@gmail.com> - 2.38-2
+- Backport proposed fix for binutils #29006
 
-* Fri Apr 16 2021 Mohan Boddu <mboddu@redhat.com> - 2.34-8
-- Rebuilt for RHEL 9 BETA on Apr 15th 2021. Related: rhbz#1947937
+* Fri Mar 11 2022 Sandro Mani <manisandro@gmail.com> - 2.38-1
+- Update to 2.38
+
+* Wed Feb 23 2022 Marc-André Lureau <marcandre.lureau@redhat.com> - 2.37-5
+- Add ucrt64 target. Related to rhbz#2055254.
+
+* Thu Jan 20 2022 Fedora Release Engineering <releng@fedoraproject.org> - 2.37-4
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_36_Mass_Rebuild
+
+* Sat Dec 18 2021 Sandro Mani <manisandro@gmail.com> - 2.37-3
+- Backport fix for CVE-2021-45078
+
+* Thu Aug 12 2021 Sandro Mani <manisandro@gmail.com> - 2.37-2
+- Drop man pages
+
+* Sat Jul 24 2021 Sandro Mani <manisandro@gmail.com> - 2.37-1
+- Update to 2.37
+
+* Sat Jul 24 2021 Sandro Mani <manisandro@gmail.com> - 2.36.1-3
+- Backport fix for "relocation truncated to fit" errors
+
+* Thu Jul 22 2021 Fedora Release Engineering <releng@fedoraproject.org> - 2.36.1-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_35_Mass_Rebuild
+
+* Sat Feb 13 2021 Sandro Mani <manisandro@gmail.com> - 2.36.1-1
+- Update to 2.36.1
 
 * Thu Jan 28 2021 Richard W.M. Jones <rjones@redhat.com> - 2.34-7
 - Backport fixes for CVE-2021-20197.
